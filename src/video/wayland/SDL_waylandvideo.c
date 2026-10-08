@@ -133,23 +133,42 @@ static char *get_classname(void)
 static const char *SDL_WAYLAND_surface_tag = "sdl-window";
 static const char *SDL_WAYLAND_output_tag = "sdl-output";
 
+/* Proxy tags need libwayland 1.17+. On older versions, we can't tell our own
+ * surfaces and outputs from other clients' (e.g. libdecor's), so we assume
+ * they're all ours. That's correct as long as nothing else in the process
+ * creates Wayland objects on our display (e.g. libdecor isn't in use). */
+static SDL_bool SDL_WAYLAND_have_tags(void)
+{
+    return (WAYLAND_wl_proxy_set_tag != NULL) && (WAYLAND_wl_proxy_get_tag != NULL);
+}
+
 void SDL_WAYLAND_register_surface(struct wl_surface *surface)
 {
-    wl_proxy_set_tag((struct wl_proxy *)surface, &SDL_WAYLAND_surface_tag);
+    if (SDL_WAYLAND_have_tags()) {
+        wl_proxy_set_tag((struct wl_proxy *)surface, &SDL_WAYLAND_surface_tag);
+    }
 }
 
 void SDL_WAYLAND_register_output(struct wl_output *output)
 {
-    wl_proxy_set_tag((struct wl_proxy *)output, &SDL_WAYLAND_output_tag);
+    if (SDL_WAYLAND_have_tags()) {
+        wl_proxy_set_tag((struct wl_proxy *)output, &SDL_WAYLAND_output_tag);
+    }
 }
 
 SDL_bool SDL_WAYLAND_own_surface(struct wl_surface *surface)
 {
+    if (!SDL_WAYLAND_have_tags()) {
+        return SDL_TRUE;
+    }
     return wl_proxy_get_tag((struct wl_proxy *)surface) == &SDL_WAYLAND_surface_tag;
 }
 
 SDL_bool SDL_WAYLAND_own_output(struct wl_output *output)
 {
+    if (!SDL_WAYLAND_have_tags()) {
+        return SDL_TRUE;
+    }
     return wl_proxy_get_tag((struct wl_proxy *)output) == &SDL_WAYLAND_output_tag;
 }
 
